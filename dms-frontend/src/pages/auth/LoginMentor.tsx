@@ -79,6 +79,16 @@ export default function LoginMentor() {
           </Button>
         </form>
 
+        <div className="mt-4 text-center text-sm">
+          <Link
+            to="/forgot-password"
+            state={{ loginPath: '/mentor/login' }}
+            className="font-medium text-brand-500 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
         <div className="mt-6 text-center text-sm text-gray-500">
           Convert?{' '}
           <Link to="/login" className="font-medium text-brand-500 hover:underline">Login with phone</Link>

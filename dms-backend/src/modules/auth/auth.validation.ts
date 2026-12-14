@@ -126,6 +126,18 @@ export const changePasswordSchema = {
 // target another branch and/or mint another super_admin — enforced in
 // the controller, since that depends on who's calling, not just shape)
 // ──────────────────────────────────────────
+export const forgotPasswordSchema = {
+  body: z.object({ email: adminLoginSchema.body.shape.email }),
+};
+
+export const resetPasswordSchema = {
+  body: z.object({
+    email: adminLoginSchema.body.shape.email,
+    code: otpCodeSchema,
+    newPassword: changePasswordSchema.body.shape.newPassword,
+  }),
+};
+
 export const resetStaffPasswordSchema = {
   params: z.object({ userId: objectId }),
 };

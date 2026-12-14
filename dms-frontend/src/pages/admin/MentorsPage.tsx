@@ -3,6 +3,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { mentorApi } from '@/api/mentorApi';
 import { branchApi } from '@/api/branchApi';
 import { useAuthStore } from '@/stores/authStore';
+import { ResetPasswordDialog } from '@/components/ResetPasswordDialog';
 import { FlockList } from '@/components/FlockList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,8 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
-import type { FlockMember } from '@/types/care';
-import { HeartHandshake, UserPlus, X, Save, Users, Eye } from 'lucide-react';
+import type { FlockMember, MentorSummary } from '@/types/care';
+import { HeartHandshake, UserPlus, X, Save, Users, Eye, KeyRound } from 'lucide-react';
 
 export default function MentorsPage() {
   const toast = useToast();
@@ -30,6 +31,7 @@ export default function MentorsPage() {
     branchId: '',
   });
 
+  const [resetTarget, setResetTarget] = useState<MentorSummary | null>(null);
   const [viewing, setViewing] = useState<{ id: string; name: string } | null>(null);
   const [flock, setFlock] = useState<FlockMember[]>([]);
   const [flockLoading, setFlockLoading] = useState(false);
@@ -101,10 +103,23 @@ export default function MentorsPage() {
                 <Button variant="outline" size="sm" className="gap-1" onClick={() => viewFlock(m.id, `${m.firstName} ${m.lastName}`)}>
                   <Eye className="h-3 w-3" /> Flock
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Reset password"
+                  aria-label={`Reset password for ${m.firstName} ${m.lastName}`}
+                  onClick={() => setResetTarget(m)}
+                >
+                  <KeyRound className="h-4 w-4" />
+                </Button>
               </CardContent>
             </Card>
           ))}
         </div>
+      )}
+
+      {resetTarget && (
+        <ResetPasswordDialog staff={resetTarget} onClose={() => setResetTarget(null)} />
       )}
 
       {/* Create mentor dialog */}

@@ -15,6 +15,8 @@ import {
   createAdminSchema,
   changePasswordSchema,
   resetStaffPasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from './auth.validation';
 
 const router = Router();
@@ -77,6 +79,28 @@ router.post(
   authLimiter,
   validate(adminLoginSchema),
   asyncHandler(authController.adminLogin.bind(authController))
+);
+
+/**
+ * POST /v1/auth/admin/forgot-password
+ * Send a reset code by SMS to an admin/mentor's registered phone
+ */
+router.post(
+  '/admin/forgot-password',
+  authLimiter,
+  validate(forgotPasswordSchema),
+  asyncHandler(authController.forgotPassword.bind(authController))
+);
+
+/**
+ * POST /v1/auth/admin/reset-password
+ * Set a new password using the SMS code
+ */
+router.post(
+  '/admin/reset-password',
+  authLimiter,
+  validate(resetPasswordSchema),
+  asyncHandler(authController.resetPassword.bind(authController))
 );
 
 /**
@@ -151,13 +175,14 @@ router.get(
 
 /**
  * POST /v1/auth/admin/:userId/reset-password
- * Issue a one-time temporary password for a staff account (super_admin only)
+ * Issue a one-time temporary password for a staff account.
+ * super_admin: any staff; admin: mentors in their own branch (enforced in the service)
  */
 router.post(
   '/admin/:userId/reset-password',
   authLimiter,
   authenticate,
-  authorize('super_admin'),
+  authorize('admin'),
   validate(resetStaffPasswordSchema),
   asyncHandler(authController.resetStaffPassword.bind(authController))
 );

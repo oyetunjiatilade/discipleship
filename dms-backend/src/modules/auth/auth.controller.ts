@@ -172,10 +172,28 @@ class AuthController {
     sendCreated(res, admin);
   }
 
-  // POST /v1/auth/admin/:userId/reset-password (super_admin only)
-  // The temporary password is returned once, for the super admin to pass on.
+  // POST /v1/auth/admin/forgot-password
+  // Same response whether or not the account exists, to prevent enumeration.
+  async forgotPassword(req: Request, res: Response): Promise<void> {
+    authService.requestPasswordReset(req.body.email).catch((error) => {
+      console.error('Password reset request failed:', error);
+    });
+    sendSuccess(res, 200, {
+      message: 'If this email belongs to an admin or mentor, a code has been sent to their phone.',
+    });
+  }
+
+  // POST /v1/auth/admin/reset-password
+  async resetPassword(req: Request, res: Response): Promise<void> {
+    const { email, code, newPassword } = req.body;
+    await authService.resetPasswordWithCode(email, code, newPassword);
+    sendSuccess(res, 200, { message: 'Password reset. Please log in with your new password.' });
+  }
+
+  // POST /v1/auth/admin/:userId/reset-password
+  // The temporary password is returned once, for the requester to pass on.
   async resetStaffPassword(req: Request, res: Response): Promise<void> {
-    const result = await authService.resetStaffPassword(req.user!.userId, req.params.userId);
+    const result = await authService.resetStaffPassword(req.user!, req.params.userId);
     res.setHeader('Cache-Control', 'no-store');
     sendSuccess(res, 200, result);
   }

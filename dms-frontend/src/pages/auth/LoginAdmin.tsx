@@ -93,9 +93,15 @@ export default function LoginAdmin() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-sm text-gray-500">
-          Forgot your password? Ask a super admin to reset it.
-        </p>
+        <div className="mt-4 text-center text-sm">
+          <Link
+            to="/forgot-password"
+            state={{ loginPath: '/admin/login' }}
+            className="font-medium text-brand-500 hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         <div className="mt-6 text-center text-sm text-gray-500">
           Convert?{' '}

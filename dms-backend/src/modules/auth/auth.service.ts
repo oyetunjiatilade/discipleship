@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { authConfig } from '../../config';
 import { User, toPublicProfile } from '../user/user.model';
 import { IUser, UserPublicProfile } from '../user/user.types';
 import { Role } from '../../shared/constants/roles';
@@ -7,6 +8,7 @@ import {
   AppError,
   UnauthorizedError,
   ConflictError,
+  ForbiddenError,
   NotFoundError,
 } from '../../shared/errors';
 import { normalizePhone } from '../../shared/utils/phoneNormalizer';
@@ -14,7 +16,7 @@ import { tokenService, TokenPair } from './token.service';
 import { otpService } from './otp.service';
 import { notificationService } from '../notification/notification.service';
 import { branchService } from '../branch/branch.service';
-import { branchFilter } from '../../shared/access/branch-scope';
+import { assertBranchAccess, branchFilter } from '../../shared/access/branch-scope';
 
 /**
  * Registration input from the controller.
@@ -423,17 +425,89 @@ class AuthService {
   }
 
   /**
+   * Forgot password, step 1: text a reset code to the staff member's phone.
+   *
+   * Limited to MAX per account per hour. The counter lives on the user because
+   * sendOtp replaces the previous OTP record, so OTP records can't be counted.
+   * super_admin is excluded: the platform-wide role shouldn't hinge on an SMS
+   * code. They recover via another super admin or the reset-admin-password script.
+   * Silent when nothing is sent, so callers can't probe for accounts.
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const now = new Date();
+    const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+    const inWindow = { $gt: ['$passwordResetWindowStart', hourAgo] };
+
+    const staff = await User.findOneAndUpdate(
+      {
+        email: email.toLowerCase().trim(),
+        role: { $in: [Role.ADMIN, Role.MENTOR] },
+        isActive: true,
+        $or: [
+          { passwordResetWindowStart: null },
+          { passwordResetWindowStart: { $lte: hourAgo } },
+          { passwordResetCount: { $lt: authConfig.otp.maxRequestsPerHour } },
+        ],
+      },
+      [
+        {
+          $set: {
+            passwordResetCount: { $cond: [inWindow, { $add: ['$passwordResetCount', 1] }, 1] },
+            passwordResetWindowStart: { $cond: [inWindow, '$passwordResetWindowStart', now] },
+          },
+        },
+      ]
+    );
+    if (!staff) return;
+
+    await otpService.sendOtp(staff.phone, 'password_reset');
+  }
+
+  /**
+   * Forgot password, step 2: verify the code and set the new password.
+   * Every failure gives the same error, so this can't reveal accounts either.
+   */
+  async resetPasswordWithCode(email: string, code: string, newPassword: string): Promise<void> {
+    const invalid = new AppError(
+      'Invalid or expired code. Check it, or request a new one.',
+      400,
+      'RESET_CODE_INVALID'
+    );
+
+    const staff = await User.findOne({
+      email: email.toLowerCase().trim(),
+      role: { $in: [Role.ADMIN, Role.MENTOR] },
+      isActive: true,
+    });
+    if (!staff) throw invalid;
+
+    try {
+      await otpService.verifyOtp(staff.phone, code, 'password_reset');
+    } catch (error) {
+      if (error instanceof AppError) throw invalid;
+      throw error;
+    }
+
+    staff.passwordHash = newPassword; // pre-save hook hashes it
+    staff.mustChangePassword = false;
+    await staff.save();
+
+    await tokenService.revokeAllUserTokens(staff._id.toString());
+  }
+
+  /**
    * Reset another staff member's password to a generated temporary one.
    *
-   * Forces a change on next login and revokes all of their sessions. Super
-   * admins change their own password through changePassword instead, which
+   * Super admins may reset any staff account; branch admins only mentors in
+   * their own branch. Forces a change on next login and revokes all of the
+   * target's sessions. Staff change their own password through changePassword instead, which
    * requires the current password.
    */
   async resetStaffPassword(
-    requesterId: string,
+    requester: { userId: string; role: string; branchId: string | null },
     targetUserId: string
   ): Promise<{ user: UserPublicProfile; temporaryPassword: string }> {
-    if (requesterId === targetUserId) {
+    if (requester.userId === targetUserId) {
       throw new AppError('Use change password for your own account', 400, 'CANNOT_RESET_SELF');
     }
 
@@ -445,6 +519,13 @@ class AuthService {
 
     if (!staff) {
       throw new NotFoundError('Staff account', targetUserId);
+    }
+
+    if (requester.role !== Role.SUPER_ADMIN) {
+      if (staff.role !== Role.MENTOR) {
+        throw new ForbiddenError('Only a super admin can reset an admin password.');
+      }
+      assertBranchAccess(requester, staff.branchId?.toString());
     }
 
     // The fixed prefix guarantees the upper/lower/digit password policy

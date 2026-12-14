@@ -48,6 +48,8 @@ export interface IConvertFields {
 export interface IAdminFields {
   email: string; // required for admin (override optional from base)
   passwordHash: string;
+  passwordResetCount?: number;
+  passwordResetWindowStart?: Date;
   mustChangePassword: boolean;
 }
 

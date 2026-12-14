@@ -156,6 +156,9 @@ const userSchema = new Schema<IUser, UserModel, IUserMethods>(
       select: false, // Never returned by default in queries
     },
     // Force a password change on next login (used for seeded/rotated admins)
+    // Hourly cap on forgot-password SMS requests (see authService.requestPasswordReset)
+    passwordResetCount: { type: Number, select: false },
+    passwordResetWindowStart: { type: Date, select: false },
     mustChangePassword: {
       type: Boolean,
       default: false,

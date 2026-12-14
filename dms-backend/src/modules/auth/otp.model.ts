@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 /**
  * OTP purpose discriminator.
  */
-export type OtpPurpose = 'registration' | 'login';
+export type OtpPurpose = 'registration' | 'login' | 'password_reset';
 
 /**
  * OTP document interface.
@@ -32,7 +32,7 @@ const otpSchema = new Schema<IOtp>(
     },
     purpose: {
       type: String,
-      enum: ['registration', 'login'],
+      enum: ['registration', 'login', 'password_reset'],
       required: true,
     },
     attempts: {

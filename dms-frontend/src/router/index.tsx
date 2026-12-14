@@ -21,6 +21,7 @@ import LoginMentor from '@/pages/auth/LoginMentor';
 import NotFound from '@/pages/NotFound';
 
 // ── Lazy-loaded auth pages ──
+const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword'));
 const RegisterConvert = lazy(() => import('@/pages/auth/RegisterConvert'));
 
 // ── Lazy-loaded convert pages ──
@@ -82,6 +83,7 @@ export const router = createBrowserRouter([
           },
           { path: '/admin/login', element: <LoginAdmin /> },
           { path: '/mentor/login', element: <LoginMentor /> },
+          { path: '/forgot-password', element: <SuspenseWrapper><ForgotPassword /></SuspenseWrapper> },
         ],
       },
     ],

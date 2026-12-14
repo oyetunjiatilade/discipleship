@@ -88,8 +88,13 @@ class OtpService {
       throw new AppError('OTP has expired. Please request a new one.', 400, 'OTP_EXPIRED');
     }
 
-    // ── Check attempt limit ──
-    if (otpRecord.attempts >= authConfig.otp.maxVerificationAttempts) {
+    // ── Claim an attempt atomically, so parallel guesses can't exceed the limit ──
+    const claimed = await Otp.findOneAndUpdate(
+      { _id: otpRecord._id, attempts: { $lt: authConfig.otp.maxVerificationAttempts } },
+      { $inc: { attempts: 1 } },
+      { new: true }
+    );
+    if (!claimed) {
       await Otp.deleteOne({ _id: otpRecord._id });
       throw new AppError(
         'Maximum verification attempts exceeded. Please request a new OTP.',
@@ -98,15 +103,11 @@ class OtpService {
       );
     }
 
-    // ── Increment attempts ──
-    otpRecord.attempts += 1;
-    await otpRecord.save();
-
     // ── Verify code ──
-    const isValid = await verifyOtpCode(code, otpRecord.codeHash);
+    const isValid = await verifyOtpCode(code, claimed.codeHash);
 
     if (!isValid) {
-      const remaining = authConfig.otp.maxVerificationAttempts - otpRecord.attempts;
+      const remaining = authConfig.otp.maxVerificationAttempts - claimed.attempts;
       throw new AppError(
         `Invalid OTP. ${remaining} attempt(s) remaining.`,
         400,

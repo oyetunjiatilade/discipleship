@@ -84,6 +84,24 @@ export const authApi = {
     return data.data;
   },
 
+  /** POST /v1/auth/admin/forgot-password — texts a code to the account's phone */
+  forgotPassword: async (email: string): Promise<{ message: string }> => {
+    const { data } = await apiClient.post<ApiSuccessResponse<{ message: string }>>(
+      '/v1/auth/admin/forgot-password',
+      { email }
+    );
+    return data.data;
+  },
+
+  /** POST /v1/auth/admin/reset-password — set a new password using the SMS code */
+  resetPassword: async (payload: {
+    email: string;
+    code: string;
+    newPassword: string;
+  }): Promise<void> => {
+    await apiClient.post('/v1/auth/admin/reset-password', payload);
+  },
+
   // ── Logout ──
 
   /** POST /v1/auth/logout — revoke refresh token (read from httpOnly cookie) */
@@ -119,7 +137,7 @@ export const authApi = {
     return data.data;
   },
 
-  /** POST /v1/auth/admin/:userId/reset-password — super_admin only; password is shown once */
+  /** POST /v1/auth/admin/:userId/reset-password — super_admin, or admin for own-branch mentors; password is shown once */
   resetStaffPassword: async (
     userId: string
   ): Promise<{ user: UserPublicProfile; temporaryPassword: string }> => {
