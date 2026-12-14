@@ -119,6 +119,16 @@ export const authApi = {
     return data.data;
   },
 
+  /** POST /v1/auth/admin/:userId/reset-password — super_admin only; password is shown once */
+  resetStaffPassword: async (
+    userId: string
+  ): Promise<{ user: UserPublicProfile; temporaryPassword: string }> => {
+    const { data } = await apiClient.post<
+      ApiSuccessResponse<{ user: UserPublicProfile; temporaryPassword: string }>
+    >(`/v1/auth/admin/${userId}/reset-password`);
+    return data.data;
+  },
+
   /** GET /v1/auth/admin/list */
   listAdmins: async (): Promise<UserPublicProfile[]> => {
     const { data } = await apiClient.get<ApiSuccessResponse<{ admins: UserPublicProfile[] }>>(

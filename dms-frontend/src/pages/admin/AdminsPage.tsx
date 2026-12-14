@@ -9,7 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/toast';
-import { ShieldCheck, UserPlus, X, Save } from 'lucide-react';
+import { useAuthStore } from '@/stores/authStore';
+import type { UserPublicProfile } from '@/types/auth';
+import { ShieldCheck, UserPlus, X, Save, KeyRound } from 'lucide-react';
 
 const initialForm = {
   firstName: '',
@@ -29,6 +31,28 @@ export default function AdminsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(initialForm);
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const [resetTarget, setResetTarget] = useState<UserPublicProfile | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [tempPassword, setTempPassword] = useState('');
+
+  const closeReset = () => {
+    setResetTarget(null);
+    setTempPassword('');
+  };
+
+  const handleReset = async () => {
+    if (!resetTarget) return;
+    setResetting(true);
+    try {
+      const { temporaryPassword } = await authApi.resetStaffPassword(resetTarget.id);
+      setTempPassword(temporaryPassword);
+    } catch (err: any) {
+      toast.error('Failed', err?.response?.data?.error?.message || 'Could not reset password.');
+    } finally {
+      setResetting(false);
+    }
+  };
 
   const handleCreate = async () => {
     if (!form.firstName || !form.lastName || !form.phone || !form.email || !form.password) {
@@ -98,9 +122,65 @@ export default function AdminsPage() {
                 <Badge variant={a.role === 'super_admin' ? 'info' : 'secondary'}>
                   {a.role === 'super_admin' ? 'Super Admin' : 'Branch Admin'}
                 </Badge>
+                {a.id !== currentUserId && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    title="Reset password"
+                    aria-label={`Reset password for ${a.firstName} ${a.lastName}`}
+                    onClick={() => setResetTarget(a)}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}
+        </div>
+      )}
+
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="max-h-[90vh] w-full max-w-md overflow-y-auto">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg">Reset Password</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              {tempPassword ? (
+                <>
+                  <p>
+                    Temporary password for {resetTarget.firstName} {resetTarget.lastName} (
+                    {resetTarget.email}):
+                  </p>
+                  <p className="select-all break-all rounded-md bg-gray-100 p-3 font-mono">
+                    {tempPassword}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Copy it now and share it privately. It won't be shown again, and must be changed
+                    at next login.
+                  </p>
+                  <div className="flex justify-end">
+                    <Button onClick={closeReset}>Done</Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Reset the password for {resetTarget.firstName} {resetTarget.lastName}? Their
+                    current password will stop working and they will be signed out everywhere.
+                  </p>
+                  <div className="flex justify-end gap-3">
+                    <Button variant="outline" onClick={closeReset} disabled={resetting}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleReset} disabled={resetting}>
+                      {resetting ? <Spinner size="sm" /> : 'Reset password'}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 

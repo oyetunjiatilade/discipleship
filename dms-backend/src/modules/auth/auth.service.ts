@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { User, toPublicProfile } from '../user/user.model';
 import { IUser, UserPublicProfile } from '../user/user.types';
 import { Role } from '../../shared/constants/roles';
@@ -419,6 +420,42 @@ class AuthService {
 
     // Invalidate all sessions after a password change
     await tokenService.revokeAllUserTokens(userId);
+  }
+
+  /**
+   * Reset another staff member's password to a generated temporary one.
+   *
+   * Forces a change on next login and revokes all of their sessions. Super
+   * admins change their own password through changePassword instead, which
+   * requires the current password.
+   */
+  async resetStaffPassword(
+    requesterId: string,
+    targetUserId: string
+  ): Promise<{ user: UserPublicProfile; temporaryPassword: string }> {
+    if (requesterId === targetUserId) {
+      throw new AppError('Use change password for your own account', 400, 'CANNOT_RESET_SELF');
+    }
+
+    const staff = await User.findOne({
+      _id: targetUserId,
+      role: { $in: [Role.ADMIN, Role.MENTOR, Role.SUPER_ADMIN] },
+      isActive: true,
+    });
+
+    if (!staff) {
+      throw new NotFoundError('Staff account', targetUserId);
+    }
+
+    // The fixed prefix guarantees the upper/lower/digit password policy
+    const temporaryPassword = `Tb7-${crypto.randomBytes(9).toString('hex')}`;
+    staff.passwordHash = temporaryPassword; // pre-save hook hashes it
+    staff.mustChangePassword = true;
+    await staff.save();
+
+    await tokenService.revokeAllUserTokens(targetUserId);
+
+    return { user: toPublicProfile(staff), temporaryPassword };
   }
 
   /**

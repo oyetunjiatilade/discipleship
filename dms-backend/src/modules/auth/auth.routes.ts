@@ -14,6 +14,7 @@ import {
   logoutSchema,
   createAdminSchema,
   changePasswordSchema,
+  resetStaffPasswordSchema,
 } from './auth.validation';
 
 const router = Router();
@@ -115,12 +116,12 @@ router.post(
 
 /**
  * POST /v1/auth/admin/change-password
- * Change own password (authenticated admin). Revokes all sessions.
+ * Change own password (any staff role). Revokes all sessions.
  */
 router.post(
   '/admin/change-password',
   authenticate,
-  authorize('admin'),
+  authorize('admin', 'mentor'),
   validate(changePasswordSchema),
   asyncHandler(authController.changePassword.bind(authController))
 );
@@ -146,6 +147,19 @@ router.get(
   authenticate,
   authorize('admin'),
   asyncHandler(authController.listAdmins.bind(authController))
+);
+
+/**
+ * POST /v1/auth/admin/:userId/reset-password
+ * Issue a one-time temporary password for a staff account (super_admin only)
+ */
+router.post(
+  '/admin/:userId/reset-password',
+  authLimiter,
+  authenticate,
+  authorize('super_admin'),
+  validate(resetStaffPasswordSchema),
+  asyncHandler(authController.resetStaffPassword.bind(authController))
 );
 
 export { router as authRoutes };

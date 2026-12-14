@@ -126,6 +126,10 @@ export const changePasswordSchema = {
 // target another branch and/or mint another super_admin — enforced in
 // the controller, since that depends on who's calling, not just shape)
 // ──────────────────────────────────────────
+export const resetStaffPasswordSchema = {
+  params: z.object({ userId: objectId }),
+};
+
 export const createAdminSchema = {
   body: z.object({
     firstName: z

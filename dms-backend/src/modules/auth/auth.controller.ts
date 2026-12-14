@@ -172,6 +172,14 @@ class AuthController {
     sendCreated(res, admin);
   }
 
+  // POST /v1/auth/admin/:userId/reset-password (super_admin only)
+  // The temporary password is returned once, for the super admin to pass on.
+  async resetStaffPassword(req: Request, res: Response): Promise<void> {
+    const result = await authService.resetStaffPassword(req.user!.userId, req.params.userId);
+    res.setHeader('Cache-Control', 'no-store');
+    sendSuccess(res, 200, result);
+  }
+
   // GET /v1/auth/admin/list
   async listAdmins(req: Request, res: Response): Promise<void> {
     const admins = await authService.listAdmins(req.user!);
